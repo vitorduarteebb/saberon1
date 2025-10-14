@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use App\Http\Controllers\ConfigController;
+use App\Http\Controllers\ResellersController;
 
 // Rotas de autenticação
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
@@ -160,6 +161,13 @@ Route::get('/test-dashboard-auth', function () {
 
 // Rota do dashboard sem middleware para teste
 Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+Route::get('/relatorios', function(){
+    return view('admin.relatorios');
+})->name('relatorios');
+
+Route::get('/entregas', function(){
+    return view('admin.entregas');
+})->name('entregas');
 
 // Rotas protegidas
 Route::middleware(['auth'])->group(function () {
@@ -195,6 +203,17 @@ Route::post('/produto/{productId}/aula/{lessonId}', [VitrinesController::class, 
 Route::post('/produto/{productId}/aula/{lessonId}/thumbnail', [VitrinesController::class, 'uploadLessonThumbnail'])->name('produto.aula.thumbnail');
 Route::post('/produto/{productId}/aula/{lessonId}/delete', [VitrinesController::class, 'deleteLesson'])->name('produto.aula.delete');
 Route::get('/usuarios', [UsuariosController::class, 'index'])->name('usuarios.index');
+Route::get('/usuarios/tags', function(){
+    return view('admin.usuarios-tags');
+})->name('usuarios.tags');
+Route::get('/usuarios/exportacoes', function(){
+    return view('admin.usuarios-exportacoes');
+})->name('usuarios.exportacoes');
+// Revendedores
+Route::get('/revendedores', [ResellersController::class, 'index'])->name('revendedores');
+Route::post('/revendedores/store', [ResellersController::class, 'store'])->name('revendedores.store');
+Route::post('/revendedores/update', [ResellersController::class, 'update'])->name('revendedores.update');
+Route::get('/revendedores/info/{id}', [ResellersController::class, 'info'])->name('revendedores.info');
 Route::get('/usuarios/create', [UsuariosController::class, 'create'])->name('usuarios.create');
 Route::post('/usuarios', [UsuariosController::class, 'store'])->name('usuarios.store');
 Route::get('/usuarios/{user}', [UsuariosController::class, 'show'])->name('usuarios.show');
@@ -255,21 +274,26 @@ Route::get('/produto/{id}', function ($id) {
 })->whereNumber('id')->name('area.aluno.produto');
 
 // Configurações - Aparência (API)
-Route::get('/api/config/aparencia', [ConfigController::class, 'getAparencia']);
-Route::post('/api/config/aparencia', [ConfigController::class, 'saveAparencia']);
-Route::post('/api/config/aparencia/logo', [ConfigController::class, 'uploadLogo']);
-Route::delete('/api/config/aparencia/logo', [ConfigController::class, 'removeLogo']);
+// Aparência: exigir sessão web + CSRF (admin futuramente pode trocar por 'auth')
+Route::middleware(['web'])->group(function () {
+    Route::get('/api/config/aparencia', [ConfigController::class, 'getAparencia'])->name('api.config.aparencia.get');
+    Route::post('/api/config/aparencia', [ConfigController::class, 'saveAparencia'])->name('api.config.aparencia.save');
+    Route::post('/api/config/aparencia/logo', [ConfigController::class, 'uploadLogo'])->name('api.config.aparencia.logo.upload');
+    Route::delete('/api/config/aparencia/logo', [ConfigController::class, 'removeLogo'])->name('api.config.aparencia.logo.remove');
+});
 
-// Favoritos (toggle)
+// Favoritos (toggle) com throttle e Auth prioritário
 Route::post('/favoritos/toggle', function (Request $request) {
-    $userId = session('user_id');
-    // Fallback para sessão PHP legada (área do aluno em public_html)
+    $userId = \Illuminate\Support\Facades\Auth::id();
     if (!$userId) {
-        if (session_status() === PHP_SESSION_NONE) {
-            @session_start();
-        }
-        if (!empty($_SESSION['user_id'])) {
-            $userId = $_SESSION['user_id'];
+        $userId = session('user_id');
+        if (!$userId) {
+            if (session_status() === PHP_SESSION_NONE) {
+                @session_start();
+            }
+            if (!empty($_SESSION['user_id'])) {
+                $userId = $_SESSION['user_id'];
+            }
         }
     }
     if (!$userId) {

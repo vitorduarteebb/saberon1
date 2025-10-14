@@ -1,0 +1,48 @@
+# Arquivos para EXCLUIR do upload (não enviar para produção)
+
+# Arquivos de desenvolvimento
+.env
+.env.local
+.env.development
+.env.testing
+.env.staging
+
+# Logs
+storage/logs/*.log
+storage/logs/laravel.log
+
+# Cache
+bootstrap/cache/*.php
+storage/framework/cache/*
+storage/framework/sessions/*
+storage/framework/views/*
+
+# Arquivos temporários
+*.tmp
+*.temp
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Node modules (se houver)
+node_modules/
+npm-debug.log
+
+# Arquivos de backup
+*.bak
+*.backup
+
+# Arquivos de teste
+tests/
+phpunit.xml
+.phpunit.result.cache
+
+# Documentação
+README.md
+deploy-hostinger.md
+env-production-example.txt

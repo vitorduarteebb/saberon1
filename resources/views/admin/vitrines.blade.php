@@ -923,7 +923,7 @@ function switchTab(tabName, el) {
         // Redireciona conforme a aba
         if (tabName === 'entregas') {
             console.log('Redirecionando para entregas');
-            // window.location.href = '/entregas';
+            window.location.href = '/entregas';
             return;
         }
         if (tabName === 'produtos') {

@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login - Saber ON</title>
+    <title>Saber On – Login</title>
+    <link rel="icon" href="public/LOGO SABER ON - AZUL.png" type="image/png">
     <style>
         * {
             margin: 0;
@@ -38,19 +39,7 @@
             z-index: 1;
         }
 
-        .moon {
-            position: absolute;
-            top: 15%;
-            left: 50%;
-            transform: translateX(-50%);
-            width: 100px;
-            height: 100px;
-            background: radial-gradient(circle at 30% 30%, #f8f9fa, #e9ecef, #dee2e6);
-            border-radius: 50%;
-            box-shadow: 0 0 40px rgba(248, 249, 250, 0.4);
-            z-index: 2;
-            opacity: 0.9;
-        }
+        /* lua removida */
 
         .copyright {
             position: absolute;
@@ -82,7 +71,7 @@
         }
 
         .logo-text { display:none; }
-        .logo-img { height: 35px; width: auto; display:block; margin: 0 auto 0.5rem auto; }
+        .logo-img { height: 105px; width: auto; display:block; margin: 0 auto 0.5rem auto; }
 
         .logo-switch {
             display: inline-flex;
@@ -296,11 +285,12 @@
 
             <!-- Navigation Tabs -->
             <div class="nav-tabs">
-                <a href="#" class="nav-tab active">Acessar sua conta</a>
+                <a href="#" class="nav-tab active" id="tab-login">Acessar sua conta</a>
+                <a href="#" class="nav-tab" id="tab-register">Crie sua conta</a>
             </div>
 
             <!-- Login Form -->
-            <form action="index.php" method="POST">
+            <form id="form-login" action="index.php" method="POST">
                 <div class="form-group">
                     <label for="email" class="form-label">E-mail</label>
                     <input type="email" id="email" name="email" class="form-input" placeholder="Digite seu e-mail" required>
@@ -319,6 +309,31 @@
                 <button type="submit" class="login-btn">Entrar</button>
             </form>
 
+            <!-- Register Form -->
+            <form id="form-register" method="POST" action="register.php" style="display:none;">
+                <div class="form-group">
+                    <label for="reg_name" class="form-label">Nome</label>
+                    <input type="text" id="reg_name" name="name" class="form-input" placeholder="Digite seu nome" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="reg_email" class="form-label">E-mail</label>
+                    <input type="email" id="reg_email" name="email" class="form-input" placeholder="Digite seu e-mail" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="reg_password" class="form-label">Senha</label>
+                    <input type="password" id="reg_password" name="password" class="form-input" placeholder="Crie uma senha" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="reg_password_confirm" class="form-label">Confirmar senha</label>
+                    <input type="password" id="reg_password_confirm" name="password_confirmation" class="form-input" placeholder="Repita a senha" required>
+                </div>
+
+                <button type="submit" class="login-btn">Criar conta</button>
+            </form>
+
             <div class="forgot-password">
                 <a href="#">Esqueceu sua senha?</a>
             </div>
@@ -326,46 +341,32 @@
     </div>
 
     <script>
-        // Funcionalidade das abas
-        document.querySelectorAll('.nav-tab').forEach(tab => {
-            tab.addEventListener('click', (e) => {
-                e.preventDefault();
-                
-                // Remover active de todas as abas
-                document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
-                
-                // Adicionar active na aba clicada
-                tab.classList.add('active');
-                
-                // Aqui você pode adicionar lógica para alternar entre login e cadastro
-                if (tab.textContent.includes('Crie sua conta')) {
-                    // Lógica para mostrar formulário de cadastro
-                    console.log('Mostrar formulário de cadastro');
-                } else {
-                    // Lógica para mostrar formulário de login
-                    console.log('Mostrar formulário de login');
-                }
-            });
-        });
+    // Tabs: Login vs Registro
+    (function(){
+        const tabLogin = document.getElementById('tab-login');
+        const tabRegister = document.getElementById('tab-register');
+        const formLogin = document.getElementById('form-login');
+        const formRegister = document.getElementById('form-register');
 
-        // Funcionalidade do checkbox
-        document.getElementById('remember').addEventListener('change', function() {
-            console.log('Lembrar de mim:', this.checked);
-        });
+        function activate(tab){
+            if(tab === 'login'){
+                tabLogin.classList.add('active');
+                tabRegister.classList.remove('active');
+                formLogin.style.display = '';
+                formRegister.style.display = 'none';
+            } else {
+                tabRegister.classList.add('active');
+                tabLogin.classList.remove('active');
+                formLogin.style.display = 'none';
+                formRegister.style.display = '';
+            }
+        }
 
-        // Funcionalidade do formulário
-        document.querySelector('form').addEventListener('submit', function(e) {
-            e.preventDefault();
-            
-            const email = document.getElementById('email').value;
-            const password = document.getElementById('password').value;
-            const remember = document.getElementById('remember').checked;
-            
-            console.log('Login:', { email, password, remember });
-            
-            // Aqui você pode adicionar a lógica de autenticação
-            // Por exemplo, fazer uma requisição AJAX para o backend
-        });
+        if(tabLogin && tabRegister){
+            tabLogin.addEventListener('click', function(e){ e.preventDefault(); activate('login'); });
+            tabRegister.addEventListener('click', function(e){ e.preventDefault(); activate('register'); });
+        }
+    })();
     </script>
 </body>
 </html>

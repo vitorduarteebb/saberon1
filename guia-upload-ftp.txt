@@ -1,0 +1,70 @@
+# GUIA DE UPLOAD FTP PARA HOSTINGER
+# Dados de acesso FTP:
+# Host: ftp://46.202.145.200
+# Usuário: u494944867.blueviolet-cheetah-763641.hostingersite.com
+# Senha: Blade1411@20
+# Porta: 21
+# Pasta: public_html
+
+## 📋 PASSOS PARA UPLOAD:
+
+### 1. PREPARAR ARQUIVOS LOCALMENTE
+- Renomeie "env-final-upload.txt" para ".env"
+- Exclua os arquivos listados em "excluir-do-upload.txt"
+
+### 2. CONECTAR VIA FTP
+Use um cliente FTP como FileZilla, WinSCP ou similar:
+- Host: 46.202.145.200
+- Usuário: u494944867.blueviolet-cheetah-763641.hostingersite.com
+- Senha: Blade1411@20
+- Porta: 21
+
+### 3. FAZER UPLOAD
+- Navegue para a pasta "public_html"
+- Faça upload de TODOS os arquivos do projeto
+- Certifique-se de que o arquivo ".env" foi enviado
+
+### 4. CONFIGURAR PERMISSÕES (via Terminal da Hostinger)
+Após o upload, acesse o terminal da Hostinger e execute:
+
+```bash
+cd public_html
+chmod -R 755 storage
+chmod -R 755 bootstrap/cache
+chmod -R 644 storage/logs
+```
+
+### 5. EXECUTAR COMANDOS LARAVEL
+```bash
+php artisan migrate --force
+php artisan storage:link
+php artisan config:cache
+php artisan route:cache
+php artisan view:cache
+```
+
+### 6. TESTAR O SISTEMA
+Acesse: https://blueviolet-cheetah-763641.hostingersite.com
+
+## 🚨 ARQUIVOS IMPORTANTES:
+- ✅ .env (renomeado de env-final-upload.txt)
+- ✅ app/
+- ✅ bootstrap/
+- ✅ config/
+- ✅ database/
+- ✅ public/
+- ✅ resources/
+- ✅ routes/
+- ✅ storage/
+- ✅ vendor/
+- ✅ composer.json
+- ✅ artisan
+
+## ❌ NÃO ENVIAR:
+- .env.local
+- storage/logs/*.log
+- bootstrap/cache/*.php
+- .git/
+- node_modules/
+- README.md
+- arquivos de documentação

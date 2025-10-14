@@ -1,6 +1,35 @@
 <?php
+// Diagnóstico temporário de erro em produção
+ini_set('display_errors', '1');
+ini_set('display_startup_errors', '1');
+ini_set('log_errors', '1');
+ini_set('error_log', __DIR__ . '/cache/php_errors.log');
+error_reporting(E_ALL);
+
 ob_start(); // Iniciar buffer de output
-require_once 'config/init.php';
+
+// Carregamento resiliente do init
+$initCandidates = [
+    __DIR__ . '/config/init.php',           // public_html/config/init.php
+    __DIR__ . '/../config/init.php',        // public_html/../config/init.php
+    __DIR__ . '/sistema/config/init.php',   // public_html/sistema/config/init.php
+];
+
+$initLoaded = false;
+foreach ($initCandidates as $candidate) {
+    if (file_exists($candidate)) {
+        require_once $candidate;
+        $initLoaded = true;
+        break;
+    }
+}
+
+if (!$initLoaded) {
+    http_response_code(500);
+    echo 'Erro crítico: arquivo de inicialização não encontrado. Verifique se "public_html/config/init.php" existe e foi enviado.';
+    error_log('Init não encontrado. Tentativas: ' . implode(', ', $initCandidates));
+    exit;
+}
 
 // Se já estiver logado, redirecionar para dashboard
 if (isLoggedIn()) {
@@ -43,7 +72,8 @@ if ($_POST) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login - Saber ON</title>
+    <title>Saber On – Login</title>
+    <link rel="icon" href="public/LOGO SABER ON - AZUL.png" type="image/png">
     <style>
         * {
             margin: 0;
@@ -53,9 +83,10 @@ if ($_POST) {
 
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            height: 100vh;
+            min-height: 100dvh;
             display: flex;
             overflow: hidden;
+            -webkit-tap-highlight-color: transparent;
         }
 
         /* Left Section - Background */
@@ -72,7 +103,8 @@ if ($_POST) {
             left: 0;
             width: 100%;
             height: 100%;
-            background: linear-gradient(rgba(0,0,0,0.3), rgba(0,0,0,0.3)), url('PRÉDIOS.png?cache=<?= microtime(true) ?>') no-repeat center center;
+            /* Reduzir filtro para deixar a imagem mais clara */
+            background: linear-gradient(rgba(0,0,0,0.18), rgba(0,0,0,0.18)), url('PRÉDIOS.png?cache=<?= microtime(true) ?>') no-repeat center center;
             background-size: cover;
             opacity: 1;
             z-index: 1;
@@ -109,7 +141,7 @@ if ($_POST) {
         }
 
         .logo-text { display:none; }
-        .logo-img { height: 35px; width: auto; display:block; margin: 0 auto 0.5rem auto; }
+        .logo-img { height: 105px; width: auto; display:block; margin: 0 auto 0.5rem auto; }
 
         .logo-switch {
             display: inline-flex;
@@ -188,7 +220,7 @@ if ($_POST) {
             border: 1px solid #4b5563;
             border-radius: 0.5rem;
             color: white;
-            font-size: 1rem;
+            font-size: 16px; /* evita zoom no iOS */
             transition: border-color 0.2s;
         }
 
@@ -291,16 +323,32 @@ if ($_POST) {
         @media (max-width: 768px) {
             body {
                 flex-direction: column;
+                overflow: auto; /* permite rolar com barra/URL iOS */
             }
 
             .left-section {
-                flex: 0 0 40%;
+                flex: 0 0 auto;
+                height: 32vh; /* banner curto no topo */
             }
+
+            .copyright { display:none; }
 
             .right-section {
-                flex: 0 0 60%;
+                flex: 0 0 auto;
+                min-height: 68vh;
+                padding: 1.25rem;
             }
 
+            .login-container { max-width: 480px; margin: 0 auto; }
+
+            .logo { margin-bottom: 1.25rem; }
+            .logo-img { height: 72px; }
+
+            .nav-tabs { gap: .5rem; margin-bottom: 1.25rem; }
+            .nav-tab { padding: .75rem .5rem; font-size: .95rem; }
+
+            .form-group { margin-bottom: 1rem; }
+            .login-btn { padding: 0.9rem 1rem; font-size: 1rem; }
         }
     </style>
 </head>
@@ -330,7 +378,8 @@ if ($_POST) {
 
             <!-- Navigation Tabs -->
             <div class="nav-tabs">
-                <a href="#" class="nav-tab active">Acessar sua conta</a>
+                <a href="#" class="nav-tab active" id="tab-login">Acessar sua conta</a>
+                <a href="#" class="nav-tab" id="tab-register">Crie sua conta</a>
             </div>
 
             <!-- Error Message -->
@@ -341,7 +390,7 @@ if ($_POST) {
             <?php endif; ?>
 
             <!-- Login Form -->
-            <form method="POST">
+            <form id="form-login" method="POST">
                 <div class="form-group">
                     <label for="email" class="form-label">E-mail</label>
                     <input type="email" id="email" name="email" class="form-input" placeholder="Digite seu e-mail" required value="<?= htmlspecialchars($_POST['email'] ?? '') ?>">
@@ -360,10 +409,64 @@ if ($_POST) {
                 <button type="submit" class="login-btn">Entrar</button>
             </form>
 
+            <!-- Register Form -->
+            <form id="form-register" method="POST" action="register.php" style="display:none;">
+                <div class="form-group">
+                    <label for="reg_name" class="form-label">Nome</label>
+                    <input type="text" id="reg_name" name="name" class="form-input" placeholder="Digite seu nome" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="reg_email" class="form-label">E-mail</label>
+                    <input type="email" id="reg_email" name="email" class="form-input" placeholder="Digite seu e-mail" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="reg_password" class="form-label">Senha</label>
+                    <input type="password" id="reg_password" name="password" class="form-input" placeholder="Crie uma senha" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="reg_password_confirm" class="form-label">Confirmar senha</label>
+                    <input type="password" id="reg_password_confirm" name="password_confirmation" class="form-input" placeholder="Repita a senha" required>
+                </div>
+
+                <button type="submit" class="login-btn">Criar conta</button>
+            </form>
+
             <div class="forgot-password">
                 <a href="#">Esqueceu sua senha?</a>
             </div>
         </div>
     </div>
+
+    <script>
+    // Tabs: Login vs Registro
+    (function(){
+        const tabLogin = document.getElementById('tab-login');
+        const tabRegister = document.getElementById('tab-register');
+        const formLogin = document.getElementById('form-login');
+        const formRegister = document.getElementById('form-register');
+
+        function activate(tab){
+            if(tab === 'login'){
+                tabLogin.classList.add('active');
+                tabRegister.classList.remove('active');
+                formLogin.style.display = '';
+                formRegister.style.display = 'none';
+            } else {
+                tabRegister.classList.add('active');
+                tabLogin.classList.remove('active');
+                formLogin.style.display = 'none';
+                formRegister.style.display = '';
+            }
+        }
+
+        if(tabLogin && tabRegister){
+            tabLogin.addEventListener('click', function(e){ e.preventDefault(); activate('login'); });
+            tabRegister.addEventListener('click', function(e){ e.preventDefault(); activate('register'); });
+        }
+    })();
+    </script>
 </body>
 </html>

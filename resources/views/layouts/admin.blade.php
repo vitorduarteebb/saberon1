@@ -31,7 +31,7 @@
             backdrop-filter: saturate(130%) blur(8px);
             border-bottom: 1px solid var(--header-border);
         }
-        .header .header-content { max-width: 1040px; margin: 0 auto; height: var(--header-height); display:flex; align-items:center; justify-content:space-between; padding: 0 16px; }
+        .header .header-content { max-width: 1080px; margin: 0 auto; height: var(--header-height); display:flex; align-items:center; justify-content:space-between; padding: 0 16px; }
         .header .logo-section .logo { font-weight:700; letter-spacing:.5px }
         .header .nav { display:flex; align-items:center; gap:24px; }
         .header .nav-item { color:#cbd5e1; text-decoration:none; font-weight:500; padding: 6px 0; position:relative; border-bottom:2px solid transparent; }
@@ -120,23 +120,24 @@
                 <a href="{{ route('dashboard') }}" class="nav-item {{ request()->routeIs('dashboard') ? 'active' : '' }}">Dashboard</a>
                 <a href="{{ route('vitrines') }}" class="nav-item {{ request()->routeIs('vitrines*') ? 'active' : '' }}">Vitrines</a>
                 <a href="{{ route('usuarios.index') }}" class="nav-item {{ request()->routeIs('usuarios*') ? 'active' : '' }}">Usuários</a>
+                <a href="{{ route('revendedores') }}" class="nav-item {{ request()->routeIs('revendedores*') ? 'active' : '' }}">Revendedores</a>
                 <a href="{{ route('vendas') }}" class="nav-item {{ request()->routeIs('vendas*') ? 'active' : '' }}">Vendas</a>
                 <a href="{{ route('atendimento') }}" class="nav-item {{ request()->routeIs('atendimento*') ? 'active' : '' }}">Atendimento</a>
             </nav>
             
             <!-- Header Actions -->
             <div class="header-actions">
-                <button class="icon-btn" onclick="openSearchModal()" title="Buscar">
+                <button class="icon-btn" onclick="openSearchModal()" title="Buscar" aria-label="Abrir busca">
                     <i class="fas fa-search"></i>
                 </button>
-                <button class="icon-btn" onclick="openNotificationsModal()" title="Notificações">
+                <button class="icon-btn" onclick="openNotificationsModal()" title="Notificações" aria-label="Abrir notificações">
                     <i class="fas fa-bell"></i>
                 </button>
-                <button class="icon-btn" onclick="openSettingsModal()" title="Configurações">
+                <button class="icon-btn" onclick="openSettingsModal()" title="Configurações" aria-label="Abrir configurações">
                     <i class="fas fa-cog"></i>
                 </button>
                 <div class="user-dropdown" style="position: relative;">
-                    <button id="userBtn" class="user-btn">
+                    <button id="userBtn" class="user-btn" aria-haspopup="true" aria-expanded="false" aria-label="Abrir menu do usuário">
                         <i class="fas fa-user"></i>
                         <i class="fas fa-chevron-down"></i>
                     </button>
@@ -145,7 +146,10 @@
                         <a href="{{ route('area.aluno') }}">Área do aluno</a>
                         <a href="#">Meu Perfil</a>
                         <a href="#">Configurações</a>
-                        <a href="{{ route('logout') }}">Sair</a>
+                        <a href="{{ route('logout') }}" onclick="event.preventDefault(); document.getElementById('logoutForm').submit();">Sair</a>
+                        <form id="logoutForm" action="{{ route('logout') }}" method="POST" style="display:none;">
+                            @csrf
+                        </form>
                     </div>
                 </div>
             </div>
@@ -153,7 +157,7 @@
     </header>
 
     <!-- Main Content -->
-    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <main class="px-4 sm:px-6 lg:px-8 py-8" style="max-width:1080px;margin-left:auto;margin-right:auto;">
         @yield('content')
     </main>
 
@@ -251,11 +255,14 @@
                 e.preventDefault();
                 e.stopPropagation();
                 userMenu.classList.toggle('active');
+                const expanded = userMenu.classList.contains('active');
+                userBtn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
             });
             
             document.addEventListener('click', function(e) {
                 if (!e.target.closest('.user-dropdown')) {
                     userMenu.classList.remove('active');
+                    userBtn.setAttribute('aria-expanded', 'false');
                 }
             });
         }

@@ -20,7 +20,7 @@
                     <i class="fas fa-chart-line"></i>
                     <span>100%</span>
                 </div>
-                <button class="ver-relatorios-btn" onclick="window.location.href='#'">
+                <button class="ver-relatorios-btn" onclick="window.location.href='{{ route('relatorios') }}'">
                     <i class="fas fa-chart-bar"></i>
                     Ver relatórios
                 </button>

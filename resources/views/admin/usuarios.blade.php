@@ -6,7 +6,7 @@
 	<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 	<style>
 		body{font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;background:#0f0f0f;color:#fff;margin:0}
-        .header{background:#000000;border-bottom:1px solid #333;padding:1rem 2rem;position:sticky;top:0;z-index:100000}
+        .header{background:#000000;border-bottom:1px solid #333;padding:1rem 2rem;position:sticky;top:0;z-index:1000}
 		.header-inner{max-width:1400px;margin:0 auto;display:flex;justify-content:space-between;align-items:center}
 		.logo-section{display:flex;align-items:center;gap:1rem}
 		.logo{font-size:1.5rem;font-weight:bold;color:#60a5fa}
@@ -27,10 +27,11 @@
 		.container{max-width:1200px;margin:1.25rem auto;padding:0 2rem}
 		.page-title{font-size:2rem;font-weight:800;margin-bottom:.25rem}
 		.tabs{display:flex;gap:2rem;border-bottom:1px solid #2a2a2a;margin-bottom:1rem}
-		.tab{background:none;border:none;color:#9ca3af;font-weight:600;padding:0.75rem 0;cursor:pointer;position:relative;text-decoration:none}
+		.tab{background:none;border:none;color:#9ca3af;font-weight:600;padding:0.75rem 0;cursor:pointer;position:relative;text-decoration:none;display:inline-block;transition:color 0.2s;z-index:1}
 		.tab:hover{color:#fff}
 		.tab.active{color:#3b82f6}
 		.tab.active::after{content:'';position:absolute;left:0;right:0;bottom:-1px;height:2px;background:#3b82f6}
+		.tabs{display:flex;gap:2rem;border-bottom:1px solid #2a2a2a;margin-bottom:1rem}
 		.toolbar{display:flex;align-items:center;gap:1rem;justify-content:space-between}
 		.search{flex:1;position:relative;max-width:520px}
 		.search input{width:100%;background:#111;border:1px solid #262626;border-radius:999px;color:#fff;padding:0.9rem 2.5rem 0.9rem 1rem;display:block}
@@ -51,6 +52,8 @@
 		.modal-header{padding:1rem 1.25rem;border-bottom:1px solid #2a2a2a;font-size:1.4rem;font-weight:800}
 		.modal-body{padding:1.25rem}
 		.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.25rem}
+		.form-grid-2{display:grid;grid-template-columns:1fr 1fr;gap:1.25rem}
+		.form-grid-4{display:grid;grid-template-columns:1fr 1fr;gap:1.25rem}
 		.label{font-size:.9rem;color:#cbd5e1;margin-bottom:.5rem}
 		.input, .select{width:100%;background:#0f0f0f;border:1px solid #262626;border-radius:10px;color:#fff;padding:.9rem}
 		.modal-actions{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-top:1.25rem}
@@ -67,13 +70,14 @@
 				</a>
 			</div>
 			
-			<nav class="nav">
-				<a href="{{ route('dashboard') }}" class="nav-item">Dashboard</a>
-				<a href="{{ route('vitrines') }}" class="nav-item">Vitrines</a>
-				<a href="{{ route('usuarios.index') }}" class="nav-item active">Usuários</a>
-				<a href="#" class="nav-item">Vendas</a>
-				<a href="#" class="nav-item">Atendimento</a>
-			</nav>
+            <nav class="nav">
+                <a href="{{ route('dashboard') }}" class="nav-item">Dashboard</a>
+                <a href="{{ route('vitrines') }}" class="nav-item">Vitrines</a>
+                <a href="{{ route('usuarios.index') }}" class="nav-item active">Usuários</a>
+                <a href="{{ route('revendedores') }}" class="nav-item">Revendedores</a>
+                <a href="{{ route('vendas') }}" class="nav-item">Vendas</a>
+                <a href="{{ route('atendimento') }}" class="nav-item">Atendimento</a>
+            </nav>
 			
 			<div class="header-actions">
 				<button class="icon-btn" title="Buscar">
@@ -118,8 +122,15 @@
 		<h1 class="page-title">Usuários</h1>
 		<div class="tabs">
 			<a href="{{ route('usuarios.index') }}" class="tab active">Usuários</a>
-			<a href="#" class="tab">Tags</a>
-			<a href="#" class="tab">Exportações</a>
+			<a href="{{ route('usuarios.tags') }}" class="tab" onclick="console.log('Tags clicada')">Tags</a>
+			<a href="{{ route('usuarios.exportacoes') }}" class="tab" onclick="console.log('Exportações clicada')">Exportações</a>
+		</div>
+		
+		<!-- Teste temporário -->
+		<div style="margin:1rem 0;padding:1rem;background:#1a1a1a;border-radius:8px;">
+			<p style="color:#9ca3af;margin:0 0 0.5rem 0;">Teste rápido:</p>
+			<a href="{{ route('usuarios.tags') }}" style="color:#60a5fa;margin-right:1rem;">🔗 Tags (link direto)</a>
+			<a href="{{ route('usuarios.exportacoes') }}" style="color:#60a5fa;">🔗 Exportações (link direto)</a>
 		</div>
 
 		<div class="toolbar">
@@ -193,6 +204,13 @@
 								<option value="admin">Administrador</option>
 							</select>
 						</div>
+						<div>
+							<div class="label">Senha (opcional)</div>
+							<input class="input" name="password" type="password" placeholder="Deixe em branco para senha padrão">
+							<div style="font-size:.75rem;color:#9ca3af;margin-top:.25rem;">
+								Se não informada, será gerada automaticamente
+							</div>
+						</div>
 					</div>
 					<div class="modal-actions">
 						<button type="button" class="btn-dark" id="cancelNewUser">Cancelar</button>
@@ -251,6 +269,16 @@
         window.closeSettingsModal = function(){
             document.getElementById('settingsModal').style.display='none';
         };
+
+        // Debug para as abas
+        document.addEventListener('DOMContentLoaded', function() {
+            const tabs = document.querySelectorAll('.tab');
+            tabs.forEach(tab => {
+                tab.addEventListener('click', function(e) {
+                    console.log('Tab clicada:', this.textContent, this.href);
+                });
+            });
+        });
 	</script>
 </body>
 </html>

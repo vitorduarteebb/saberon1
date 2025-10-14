@@ -745,14 +745,20 @@ try {
 
 /* Responsive */
 @media (max-width: 768px) {
-    .header-content {
-        flex-direction: column;
-        gap: 1rem;
-    }
+    .header { padding: 0.75rem 1rem; }
+    .header-content { flex-direction: column; gap: .75rem; align-items: stretch; }
 
-    .nav {
-        gap: 1rem;
-    }
+    .logo-img { height: 28px; }
+
+    .nav { gap: 1rem; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+    .nav::-webkit-scrollbar { display: none; }
+
+    .header-actions { justify-content: flex-end; }
+    .icon-btn { padding: .4rem; font-size: 1rem; }
+    .user-btn { padding: .4rem .6rem; }
+
+    /* Padroniza espaçamentos do conteúdo nas páginas */
+    main, .main, .main-content { padding: 1rem !important; max-width: 100% !important; }
 }
 </style>
 

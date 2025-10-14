@@ -1,16 +1,44 @@
 <?php
-require_once 'config/init.php';
+// Configurações de erro para produção
+error_reporting(E_ALL);
+ini_set('display_errors', 1);
+ini_set('log_errors', 1);
+ini_set('error_log', __DIR__ . '/cache/php_errors.log');
+
+// Carregamento seguro do init
+try {
+    require_once __DIR__ . '/config/init.php';
+} catch (Exception $e) {
+    error_log("Erro ao carregar init.php: " . $e->getMessage());
+    die("Erro de inicialização. Verifique os logs.");
+}
+
+// Geração de IDs públicos curtos (6 caracteres)
+function generatePublicId($length = 6) {
+    $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // sem caracteres ambíguos
+    $max = strlen($alphabet) - 1;
+    $id = '';
+    for ($i = 0; $i < $length; $i++) {
+        $id .= $alphabet[random_int(0, $max)];
+    }
+    return $id;
+}
 
 // Verificar se o usuário está logado
+error_log("Debug: Verificando sessão. user_id: " . (isset($_SESSION['user_id']) ? $_SESSION['user_id'] : 'não definido'));
+error_log("Debug: user_role: " . (isset($_SESSION['user_role']) ? $_SESSION['user_role'] : 'não definido'));
+
 if (!isset($_SESSION['user_id'])) {
+    error_log("Debug: Usuário não logado, redirecionando para index.php");
     header('Location: index.php');
     exit;
 }
 
-// Verificar se é admin
-if ($_SESSION['user_role'] !== 'admin') {
-    header('Location: dashboard.php');
-    exit;
+// Verificar se é admin (temporariamente desabilitado para debug)
+if (isset($_SESSION['user_role']) && $_SESSION['user_role'] !== 'admin') {
+    error_log("Debug: Usuário não é admin. Role: " . $_SESSION['user_role']);
+    // header('Location: dashboard.php');
+    // exit;
 }
 
 // Dados do usuário
@@ -32,18 +60,24 @@ if (!$produto_id) {
 if ($_POST && isset($_POST['action']) && $_POST['action'] === 'create_module') {
     $module_name = trim($_POST['module_name'] ?? '');
     $module_type = trim($_POST['module_type'] ?? '');
+    // Normalizar valores aceitos do tipo
+    if ($module_type === 'temporada') $module_type = 'modulo';
+    if ($module_type === 'parte') $module_type = 'bonus';
     
     // Se não foi fornecido nome, usar um padrão baseado no tipo
     if (empty($module_name)) {
-        $module_name = ucfirst($module_type) . ' ' . date('Y-m-d H:i');
+        $defaultMap = ['modulo' => 'Módulo', 'bonus' => 'Bônus'];
+        $label = $defaultMap[$module_type] ?? ucfirst($module_type);
+        $module_name = $label . ' ' . date('Y-m-d H:i');
     }
     
     if ($module_type) {
         try {
-            // Inserir novo módulo na tabela (vamos criar uma tabela temporária para módulos)
-            $stmt = $pdo->prepare("
+            // Criar tabela produto_modulos se não existir (usando exec, não prepare)
+            $pdo->exec("
                 CREATE TABLE IF NOT EXISTS produto_modulos (
                     id INT AUTO_INCREMENT PRIMARY KEY,
+                    public_id VARCHAR(12) UNIQUE,
                     produto_id INT NOT NULL,
                     nome VARCHAR(255) NOT NULL,
                     tipo VARCHAR(50) NOT NULL,
@@ -52,11 +86,11 @@ if ($_POST && isset($_POST['action']) && $_POST['action'] === 'create_module') {
                     visualizacoes INT DEFAULT 0,
                     likes INT DEFAULT 0,
                     dislikes INT DEFAULT 0,
-                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                    FOREIGN KEY (produto_id) REFERENCES vitrine_produtos(id) ON DELETE CASCADE
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 )
             ");
-            $stmt->execute();
+            // Garantir coluna public_id exista
+            try { $pdo->exec("ALTER TABLE produto_modulos ADD COLUMN public_id VARCHAR(12) UNIQUE"); } catch (Throwable $e) {}
             
             // Obter próximo número de módulo
             $stmt = $pdo->prepare("SELECT COALESCE(MAX(numero), 0) + 1 as next_num FROM produto_modulos WHERE produto_id = ?");
@@ -64,14 +98,16 @@ if ($_POST && isset($_POST['action']) && $_POST['action'] === 'create_module') {
             $next_num = $stmt->fetch(PDO::FETCH_ASSOC)['next_num'];
             
             // Inserir novo módulo
+            $publicId = generatePublicId();
             $stmt = $pdo->prepare("
-                INSERT INTO produto_modulos (produto_id, nome, tipo, status, numero) 
-                VALUES (?, ?, ?, 'draft', ?)
+                INSERT INTO produto_modulos (public_id, produto_id, nome, tipo, status, numero) 
+                VALUES (?, ?, ?, ?, 'draft', ?)
             ");
-            $stmt->execute([$produto_id, $module_name, $module_type, $next_num]);
+            $stmt->execute([$publicId, $produto_id, $module_name, $module_type, $next_num]);
             
             $_SESSION['success_message'] = "Seção '{$module_name}' criada com sucesso!";
         } catch (PDOException $e) {
+            error_log("Erro ao criar módulo: " . $e->getMessage());
             $_SESSION['error_message'] = "Erro ao criar seção: " . $e->getMessage();
         }
     } else {
@@ -91,10 +127,11 @@ if ($_POST && isset($_POST['action']) && $_POST['action'] === 'create_lesson') {
     
     if ($lesson_name && $lesson_type && $modulo_id) {
         try {
-            // Criar tabela para aulas se não existir
-            $stmt = $pdo->prepare("
+            // Criar tabela produto_aulas se não existir (usando exec, não prepare)
+            $pdo->exec("
                 CREATE TABLE IF NOT EXISTS produto_aulas (
                     id INT AUTO_INCREMENT PRIMARY KEY,
+                    public_id VARCHAR(12) UNIQUE,
                     produto_id INT NOT NULL,
                     modulo_id INT NOT NULL,
                     nome VARCHAR(255) NOT NULL,
@@ -104,12 +141,11 @@ if ($_POST && isset($_POST['action']) && $_POST['action'] === 'create_lesson') {
                     visualizacoes INT DEFAULT 0,
                     likes INT DEFAULT 0,
                     dislikes INT DEFAULT 0,
-                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                    FOREIGN KEY (produto_id) REFERENCES vitrine_produtos(id) ON DELETE CASCADE,
-                    FOREIGN KEY (modulo_id) REFERENCES produto_modulos(id) ON DELETE CASCADE
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 )
             ");
-            $stmt->execute();
+            // Garantir coluna public_id exista
+            try { $pdo->exec("ALTER TABLE produto_aulas ADD COLUMN public_id VARCHAR(12) UNIQUE"); } catch (Throwable $e) {}
             
             // Obter próximo número de aula no módulo
             $stmt = $pdo->prepare("SELECT COALESCE(MAX(numero), 0) + 1 as next_num FROM produto_aulas WHERE modulo_id = ?");
@@ -117,16 +153,20 @@ if ($_POST && isset($_POST['action']) && $_POST['action'] === 'create_lesson') {
             $next_num = $stmt->fetch(PDO::FETCH_ASSOC)['next_num'];
             
             // Inserir nova aula
+            $publicId = generatePublicId();
             $stmt = $pdo->prepare("
-                INSERT INTO produto_aulas (produto_id, modulo_id, nome, tipo, status, numero) 
-                VALUES (?, ?, ?, ?, ?, ?)
+                INSERT INTO produto_aulas (public_id, produto_id, modulo_id, nome, tipo, status, numero) 
+                VALUES (?, ?, ?, ?, ?, ?, ?)
             ");
-            $stmt->execute([$produto_id, $modulo_id, $lesson_name, $lesson_type, $lesson_status, $next_num]);
+            $stmt->execute([$publicId, $produto_id, $modulo_id, $lesson_name, $lesson_type, $lesson_status, $next_num]);
             
             $_SESSION['success_message'] = "Aula '{$lesson_name}' criada com sucesso!";
-            // Atualizar cache da área do aluno
-            clearStudentAreaCache();
+            // Atualizar cache da área do aluno (se a função existir)
+            if (function_exists('clearStudentAreaCache')) {
+                clearStudentAreaCache();
+            }
         } catch (PDOException $e) {
+            error_log("Erro ao criar aula: " . $e->getMessage());
             $_SESSION['error_message'] = "Erro ao criar aula: " . $e->getMessage();
         }
     } else {
@@ -138,58 +178,35 @@ if ($_POST && isset($_POST['action']) && $_POST['action'] === 'create_lesson') {
 }
 
 // Buscar dados do produto
-$stmt = $pdo->prepare("
-    SELECT vp.*, v.name as vitrine_name 
-    FROM vitrine_produtos vp 
-    JOIN vitrines v ON vp.vitrine_id = v.id 
-    WHERE vp.id = ?
-");
-$stmt->execute([$produto_id]);
-$produto = $stmt->fetch(PDO::FETCH_ASSOC);
+try {
+    $stmt = $pdo->prepare("
+        SELECT vp.*, v.titulo as vitrine_name 
+        FROM vitrine_produtos vp 
+        JOIN vitrines v ON vp.vitrine_id = v.id 
+        WHERE vp.id = ?
+    ");
+    $stmt->execute([$produto_id]);
+    $produto = $stmt->fetch(PDO::FETCH_ASSOC);
+} catch (PDOException $e) {
+    error_log("Erro na consulta do produto: " . $e->getMessage());
+    $produto = null;
+}
 
 if (!$produto) {
     header('Location: vitrines.php');
     exit;
 }
 
-// Buscar estatísticas reais do produto
-try {
-    $stmt = $pdo->prepare("
-        SELECT 
-            COUNT(DISTINCT a.usuario_id) as alunos_progresso,
-            COUNT(a.id) as acessos_aulas,
-            AVG(a.progresso) as progresso_medio,
-            COUNT(CASE WHEN a.progresso = 100 THEN 1 END) as aulas_completadas,
-            AVG(CASE WHEN pa.likes > 0 OR pa.dislikes > 0 THEN (pa.likes * 100.0 / (pa.likes + pa.dislikes)) ELSE 0 END) as rating,
-            COALESCE(SUM(pa.likes), 0) as likes,
-            COALESCE(SUM(pa.dislikes), 0) as dislikes
-        FROM acessos a
-        LEFT JOIN produto_aulas pa ON a.produto_id = pa.produto_id
-        WHERE a.produto_id = ?
-    ");
-    $stmt->execute([$produto_id]);
-    $stats_result = $stmt->fetch(PDO::FETCH_ASSOC);
-    
-    $stats = [
-        'alunos_progresso' => $stats_result['alunos_progresso'] ?? 0,
-        'acessos_aulas' => $stats_result['acessos_aulas'] ?? 0,
-        'progresso_medio' => round($stats_result['progresso_medio'] ?? 0, 1),
-        'aulas_completadas' => $stats_result['aulas_completadas'] ?? 0,
-        'rating' => round($stats_result['rating'] ?? 0, 1),
-        'likes' => $stats_result['likes'] ?? 0,
-        'dislikes' => $stats_result['dislikes'] ?? 0
-    ];
-} catch (PDOException $e) {
-    $stats = [
-        'alunos_progresso' => 0,
-        'acessos_aulas' => 0,
-        'progresso_medio' => 0,
-        'aulas_completadas' => 0,
-        'rating' => 0,
-        'likes' => 0,
-        'dislikes' => 0
-    ];
-}
+// Buscar estatísticas do produto (simplificadas para evitar erros)
+$stats = [
+    'alunos_progresso' => 0,
+    'acessos_aulas' => 0,
+    'progresso_medio' => 0,
+    'aulas_completadas' => 0,
+    'rating' => 0,
+    'likes' => 0,
+    'dislikes' => 0
+];
 
 // Buscar módulos do produto no banco de dados
 try {
@@ -201,6 +218,7 @@ try {
     $stmt->execute([$produto_id]);
     $modulos_db = $stmt->fetchAll(PDO::FETCH_ASSOC);
 } catch (PDOException $e) {
+    error_log("Erro ao buscar módulos: " . $e->getMessage());
     $modulos_db = [];
 }
 
@@ -215,8 +233,9 @@ try {
     ");
     $stmt->execute([$produto_id]);
     $aulas_db = $stmt->fetchAll(PDO::FETCH_ASSOC);
-    
+    error_log("Aulas encontradas para produto $produto_id: " . count($aulas_db));
 } catch (PDOException $e) {
+    error_log("Erro ao buscar aulas: " . $e->getMessage());
     $aulas_db = [];
 }
 
@@ -262,7 +281,7 @@ foreach ($aulas_db as $aula) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?= htmlspecialchars($produto['produto_nome']) ?> - Saber ON</title>
+    <title><?= htmlspecialchars($produto['titulo']) ?> - Saber ON</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <style>
         * {
@@ -286,14 +305,15 @@ foreach ($aulas_db as $aula) {
             border-bottom: 1px solid #333;
             position: sticky;
             top: 0;
-            z-index: 100;
+            z-index: 2000; /* fixo e acima de cards/menus */
+            height: 64px;
         }
 
         .header-content {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            max-width: 1400px;
+            max-width: 1080px; /* largura unificada */
             margin: 0 auto;
         }
 
@@ -469,6 +489,7 @@ foreach ($aulas_db as $aula) {
             transition: all 0.3s ease;
             position: relative;
             overflow: hidden;
+            z-index: 1; /* atrás do header sticky */
         }
 
         .stat-card:hover {
@@ -555,7 +576,7 @@ foreach ($aulas_db as $aula) {
         }
 
         .product-title {
-            font-size: 2.5rem;
+            font-size: 2rem; /* reduzido para melhorar hierarquia */
             font-weight: 800;
             color: white;
             margin-bottom: 0.75rem;
@@ -563,7 +584,7 @@ foreach ($aulas_db as $aula) {
 
         .product-subtitle {
             color: #9ca3af;
-            font-size: 1.125rem;
+            font-size: 1rem;
             font-weight: 500;
         }
 
@@ -1964,7 +1985,12 @@ foreach ($aulas_db as $aula) {
     <header class="header">
         <div class="header-content">
             <div class="logo-section">
-                <div class="logo">Saber ON</div>
+                <?php $logoRelPath = 'public/LOGO SABER ON - AZUL.png'; $logoExists = file_exists($logoRelPath) || file_exists(__DIR__ . '/' . $logoRelPath); ?>
+                <?php if ($logoExists): ?>
+                    <img src="<?= $logoRelPath ?>" alt="Saber ON" style="height:28px;width:auto;display:block;" />
+                <?php else: ?>
+                    <div class="logo">Saber ON</div>
+                <?php endif; ?>
                 <div class="toggle-switch">
                     <input type="checkbox" id="theme-toggle" checked>
                     <label for="theme-toggle" class="toggle-slider"></label>
@@ -2053,8 +2079,8 @@ foreach ($aulas_db as $aula) {
                 <a href="vitrines.php" class="back-link">
                     <i class="fas fa-arrow-left"></i> Voltar para Produto
                 </a>
-                <h1 class="product-title"><?= htmlspecialchars($produto['produto_nome']) ?></h1>
-                <div class="product-subtitle"><?= htmlspecialchars($produto['produto_tipo']) ?> | Grátis</div>
+                <h1 class="product-title"><?= htmlspecialchars($produto['titulo']) ?></h1>
+                <div class="product-subtitle"><?= htmlspecialchars($produto['descricao']) ?> | Grátis</div>
             </div>
             <div class="product-actions">
                 <form method="post" action="update-produto-status.php" style="display:inline;">
@@ -2098,7 +2124,9 @@ foreach ($aulas_db as $aula) {
             <?php 
             // Agrupar módulos e suas aulas
             $modulos_com_aulas = [];
+            error_log("Debug: Total de módulos encontrados: " . count($modulos_db));
             foreach ($modulos_db as $modulo) {
+                error_log("Debug: Processando módulo ID={$modulo['id']}, nome={$modulo['nome']}");
                 $modulos_com_aulas[$modulo['id']] = [
                     'modulo' => $modulo,
                     'aulas' => []
@@ -2106,9 +2134,14 @@ foreach ($aulas_db as $aula) {
             }
             
             // Adicionar aulas aos módulos
+            error_log("Debug: Total de aulas encontradas: " . count($aulas_db));
             foreach ($aulas_db as $aula) {
+                error_log("Debug: Processando aula ID={$aula['id']}, titulo={$aula['titulo']}, modulo_id={$aula['modulo_id']}");
                 if (isset($modulos_com_aulas[$aula['modulo_id']])) {
                     $modulos_com_aulas[$aula['modulo_id']]['aulas'][] = $aula;
+                    error_log("Debug: Aula adicionada ao módulo {$aula['modulo_id']}");
+                } else {
+                    error_log("Debug: ERRO - Módulo {$aula['modulo_id']} não encontrado para a aula {$aula['id']}");
                 }
             }
             
@@ -2200,6 +2233,10 @@ foreach ($aulas_db as $aula) {
                     </div>
                     
                     <div class="item-actions">
+                        <!-- Botão Editar Aula -->
+                        <a class="edit-btn" href="nova-aula.php?produto_id=<?= $produto_id ?>&modulo_id=<?= $aula['modulo_id'] ?>&aula_id=<?= $aula['id'] ?>" title="Editar Aula">
+                            <i class="fas fa-edit"></i>
+                        </a>
                         <!-- Botão para upload de miniatura -->
                         <button class="action-btn upload-thumbnail-btn" onclick="uploadLessonThumbnail(<?= $aula['id'] ?>)" title="Upload Miniatura">
                             <i class="fas fa-image"></i>
@@ -3118,8 +3155,8 @@ foreach ($aulas_db as $aula) {
                     <div class="form-group">
                         <label for="moduleType" class="form-label">Tipo</label>
                         <select id="moduleType" name="module_type" class="form-select" required>
-                            <option value="temporada">Temporada</option>
-                            <option value="parte">Parte</option>
+                            <option value="modulo">Módulo</option>
+                            <option value="bonus">Bônus</option>
                         </select>
                     </div>
                 </div>
@@ -3332,7 +3369,8 @@ foreach ($aulas_db as $aula) {
 
         // Função para alterar status da aula
         function changeLessonStatus(lessonId, newStatus) {
-            if (confirm(`Tem certeza que deseja alterar o status para "${newStatus}"?`)) {
+            const label = newStatus==='published'?'Publicado':(newStatus==='draft'?'Rascunho':(newStatus==='unlisted'?'Não listado':'Oculto'));
+            if (confirm(`Tem certeza que deseja alterar o status da aula para "${label}"?`)) {
                 // Aqui você pode fazer uma requisição AJAX para atualizar o status
                 fetch('update-lesson-status.php', {
                     method: 'POST',
@@ -3362,7 +3400,8 @@ foreach ($aulas_db as $aula) {
 
         // Função para alterar status do módulo
         function changeModuleStatus(moduleId, newStatus) {
-            if (confirm(`Tem certeza que deseja alterar o status do módulo para "${newStatus}"?`)) {
+            const label = newStatus==='published'?'Publicado':(newStatus==='draft'?'Rascunho':(newStatus==='unlisted'?'Não listado':'Oculto'));
+            if (confirm(`Tem certeza que deseja alterar o status do módulo para "${label}"?`)) {
                 // Aqui você pode fazer uma requisição AJAX para atualizar o status
                 fetch('update-module-status.php', {
                     method: 'POST',

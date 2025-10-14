@@ -12,38 +12,24 @@ class UsuariosController extends Controller
      */
     public function index(Request $request)
     {
-        // Dados simulados para evitar problemas com paginação
-        $users = collect([
-            (object) [
-                'id' => 1,
-                'name' => 'Administrador',
-                'email' => 'admin@saberon.com',
-                'role' => 'admin',
-                'role_display' => 'Administrador',
-                'created_at' => now(),
-            ],
-            (object) [
-                'id' => 2,
-                'name' => 'Aluno Teste',
-                'email' => 'aluno@saberon.com',
-                'role' => 'aluno',
-                'role_display' => 'Aluno',
-                'created_at' => now(),
-            ],
-            (object) [
-                'id' => 3,
-                'name' => 'Revendedor Teste',
-                'email' => 'revendedor@saberon.com',
-                'role' => 'revendedor',
-                'role_display' => 'Revendedor',
-                'created_at' => now(),
-            ]
-        ]);
+        $search = $request->string('search', '')->toString();
+        $filter = $request->string('filter', 'all')->toString();
+        $sort = $request->string('sort', 'latest')->toString();
 
-        $totalUsers = 3;
-        $search = $request->get('search', '');
-        $filter = $request->get('filter', 'all');
-        $sort = $request->get('sort', 'latest');
+        $query = User::query();
+        if ($search !== '') {
+            $query->where(function($q) use ($search) {
+                $q->where('name','like',"%{$search}%")
+                  ->orWhere('email','like',"%{$search}%");
+            });
+        }
+        if (in_array($filter, ['admin','aluno','revendedor'])) {
+            $query->where('role', $filter);
+        }
+        $query->orderBy($sort === 'oldest' ? 'id' : 'id', $sort === 'oldest' ? 'asc' : 'desc');
+
+        $users = $query->limit(100)->get();
+        $totalUsers = User::count();
 
         return view('admin.usuarios', compact('users', 'totalUsers', 'search', 'filter', 'sort'));
     }
@@ -80,19 +66,25 @@ class UsuariosController extends Controller
         $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|string|email|max:255|unique:users',
-            'password' => 'required|string|min:8',
+            'password' => 'nullable|string|min:6',
             'role' => 'required|in:admin,aluno,revendedor',
             'phone' => 'nullable|string|max:20',
         ]);
 
+        $password = $request->password ?: bin2hex(random_bytes(8));
+
         User::create([
             'name' => $request->name,
             'email' => $request->email,
-            'password' => bcrypt($request->password),
+            'password' => bcrypt($password),
             'role' => $request->role,
             'phone' => $request->phone,
         ]);
 
-        return redirect()->route('usuarios.index')->with('success', 'Usuário criado com sucesso!');
+        $message = $request->password 
+            ? 'Usuário criado com sucesso!' 
+            : 'Usuário criado com sucesso! Senha gerada automaticamente.';
+
+        return redirect()->route('usuarios.index')->with('success', $message);
     }
 }

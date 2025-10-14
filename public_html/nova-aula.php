@@ -1,5 +1,17 @@
 <?php
-require_once 'config/init.php';
+// Configurações de erro para produção
+error_reporting(E_ALL);
+ini_set('display_errors', 1);
+ini_set('log_errors', 1);
+ini_set('error_log', __DIR__ . '/cache/php_errors.log');
+
+// Carregamento seguro do init
+try {
+    require_once __DIR__ . '/config/init.php';
+} catch (Exception $e) {
+    error_log("Erro ao carregar init.php: " . $e->getMessage());
+    die("Erro de inicialização. Verifique os logs.");
+}
 
 // Verificar se o usuário está logado
 if (!isset($_SESSION['user_id'])) {
@@ -30,18 +42,28 @@ if (!$produto_id || !$modulo_id) {
 }
 
 // Buscar dados do produto e módulo
-$stmt = $pdo->prepare("
-    SELECT vp.*, v.name as vitrine_name 
-    FROM vitrine_produtos vp 
-    JOIN vitrines v ON vp.vitrine_id = v.id 
-    WHERE vp.id = ?
-");
-$stmt->execute([$produto_id]);
-$produto = $stmt->fetch(PDO::FETCH_ASSOC);
+try {
+    $stmt = $pdo->prepare("
+        SELECT vp.*, v.titulo as vitrine_name 
+        FROM vitrine_produtos vp 
+        JOIN vitrines v ON vp.vitrine_id = v.id 
+        WHERE vp.id = ?
+    ");
+    $stmt->execute([$produto_id]);
+    $produto = $stmt->fetch(PDO::FETCH_ASSOC);
+} catch (PDOException $e) {
+    error_log("Erro na consulta do produto: " . $e->getMessage());
+    $produto = null;
+}
 
-$stmt = $pdo->prepare("SELECT * FROM produto_modulos WHERE id = ?");
-$stmt->execute([$modulo_id]);
-$modulo = $stmt->fetch(PDO::FETCH_ASSOC);
+try {
+    $stmt = $pdo->prepare("SELECT * FROM produto_modulos WHERE id = ?");
+    $stmt->execute([$modulo_id]);
+    $modulo = $stmt->fetch(PDO::FETCH_ASSOC);
+} catch (PDOException $e) {
+    error_log("Erro na consulta do módulo: " . $e->getMessage());
+    $modulo = null;
+}
 
 if (!$produto || !$modulo) {
     header('Location: vitrines.php');
@@ -50,83 +72,68 @@ if (!$produto || !$modulo) {
 
 // Processar salvamento da aula
 if ($_POST && isset($_POST['action']) && $_POST['action'] === 'save_lesson') {
+    error_log("DEBUG: POST recebido para salvar aula - " . print_r($_POST, true));
+    
     $titulo = trim($_POST['titulo'] ?? '');
     $midia_url = trim($_POST['midia_url'] ?? '');
     $conteudo = trim($_POST['conteudo'] ?? '');
     $formato = trim($_POST['formato'] ?? 'padrao');
     $resumo = trim($_POST['resumo'] ?? '');
     
+    error_log("DEBUG: Dados processados - titulo: '$titulo', produto_id: $produto_id, modulo_id: $modulo_id");
+    
     if ($titulo) {
         try {
-            // Criar tabela para aulas se não existir
-            $stmt = $pdo->prepare("
+            // Criar tabela produto_aulas se não existir (estrutura simplificada)
+            $pdo->exec("
                 CREATE TABLE IF NOT EXISTS produto_aulas (
                     id INT AUTO_INCREMENT PRIMARY KEY,
                     produto_id INT NOT NULL,
                     modulo_id INT NOT NULL,
                     titulo VARCHAR(255) NOT NULL,
-                    midia_url TEXT,
-                    conteudo LONGTEXT,
-                    formato VARCHAR(50) DEFAULT 'padrao',
-                    resumo TEXT,
-                    miniatura_url VARCHAR(500) NULL,
-                    status VARCHAR(50) DEFAULT 'draft',
+                    conteudo TEXT,
                     ordem INT DEFAULT 0,
-                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-                    FOREIGN KEY (produto_id) REFERENCES vitrine_produtos(id) ON DELETE CASCADE,
-                    FOREIGN KEY (modulo_id) REFERENCES produto_modulos(id) ON DELETE CASCADE
+                    status VARCHAR(20) DEFAULT 'ativo',
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 )
             ");
-            $stmt->execute();
             
             // Obter próxima ordem
             $stmt = $pdo->prepare("SELECT COALESCE(MAX(ordem), 0) + 1 as next_order FROM produto_aulas WHERE modulo_id = ?");
             $stmt->execute([$modulo_id]);
             $next_order = $stmt->fetch(PDO::FETCH_ASSOC)['next_order'];
             
-            // Processar upload de miniatura se existir
-            $miniatura_url = null;
-            if (isset($_FILES['miniatura']) && $_FILES['miniatura']['error'] === UPLOAD_ERR_OK) {
-                $file = $_FILES['miniatura'];
-                
-                // Validar tipo de arquivo
-                $allowed_types = ['image/jpeg', 'image/png', 'image/gif'];
-                if (in_array($file['type'], $allowed_types)) {
-                    // Validar tamanho (5MB)
-                    if ($file['size'] <= 5 * 1024 * 1024) {
-                        // Criar diretório de uploads se não existir
-                        $upload_dir = 'uploads/thumbnails/aulas/';
-                        if (!is_dir($upload_dir)) {
-                            mkdir($upload_dir, 0755, true);
-                        }
-                        
-                        // Gerar nome único para o arquivo
-                        $extension = pathinfo($file['name'], PATHINFO_EXTENSION);
-                        $filename = 'aula_' . time() . '_' . uniqid() . '.' . $extension;
-                        $filepath = $upload_dir . $filename;
-                        
-                        // Mover arquivo para diretório de uploads
-                        if (move_uploaded_file($file['tmp_name'], $filepath)) {
-                            $miniatura_url = $filepath;
-                        }
-                    }
-                }
-            }
+            // Upload de miniatura removido para simplificar
             
-            // Inserir nova aula
+            // Inserir nova aula (campos básicos apenas)
             $stmt = $pdo->prepare("
-                INSERT INTO produto_aulas (produto_id, modulo_id, titulo, midia_url, conteudo, formato, resumo, miniatura_url, status, ordem) 
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?)
+                INSERT INTO produto_aulas (produto_id, modulo_id, titulo, conteudo, ordem, status) 
+                VALUES (?, ?, ?, ?, ?, 'ativo')
             ");
-            $stmt->execute([$produto_id, $modulo_id, $titulo, $midia_url, $conteudo, $formato, $resumo, $miniatura_url, $next_order]);
+            $stmt->execute([$produto_id, $modulo_id, $titulo, $conteudo, $next_order]);
             
-            $_SESSION['success_message'] = "Aula '{$titulo}' salva com sucesso!";
+            // Log de debug
+            error_log("Aula criada: produto_id=$produto_id, modulo_id=$modulo_id, titulo=$titulo, ordem=$next_order");
+            
+            // Verificar se realmente foi inserida
+            $stmt = $pdo->prepare("SELECT * FROM produto_aulas WHERE titulo = ? AND produto_id = ? AND modulo_id = ?");
+            $stmt->execute([$titulo, $produto_id, $modulo_id]);
+            $aula_criada = $stmt->fetch(PDO::FETCH_ASSOC);
+            
+            if ($aula_criada) {
+                error_log("Aula confirmada no banco: ID=" . $aula_criada['id']);
+                $_SESSION['success_message'] = "Aula '{$titulo}' salva com sucesso! (ID: {$aula_criada['id']})";
+            } else {
+                error_log("ERRO: Aula não encontrada no banco após inserção!");
+                $_SESSION['error_message'] = "Erro: Aula não foi salva no banco de dados!";
+            }
             
             // Redirecionar para evitar reenvio
             header('Location: produto-detalhes.php?id=' . $produto_id);
             exit;
         } catch (PDOException $e) {
+            error_log("Erro ao salvar aula: " . $e->getMessage());
+            error_log("Stack trace: " . $e->getTraceAsString());
             $_SESSION['error_message'] = "Erro ao salvar aula: " . $e->getMessage();
         }
     } else {
@@ -140,7 +147,7 @@ if ($_POST && isset($_POST['action']) && $_POST['action'] === 'save_lesson') {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Novo Conteúdo - <?= htmlspecialchars($produto['produto_nome']) ?></title>
+    <title>Novo Conteúdo - <?= htmlspecialchars($produto['titulo']) ?></title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <style>
         * {
@@ -922,7 +929,7 @@ if ($_POST && isset($_POST['action']) && $_POST['action'] === 'save_lesson') {
             <div class="breadcrumb">
                 <a href="produto-detalhes.php?id=<?= $produto_id ?>" class="breadcrumb-link">
                     <i class="fas fa-arrow-left"></i>
-                    Voltar para <?= htmlspecialchars($produto['produto_nome']) ?>
+                    Voltar para <?= htmlspecialchars($produto['titulo']) ?>
                 </a>
                 <button class="breadcrumb-action">
                     <i class="fas fa-plus"></i>

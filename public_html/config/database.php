@@ -26,10 +26,10 @@ if ($envDriver && strtolower($envDriver) === 'mysql' && $envHost && $envName && 
     $username = 'root';
     $password = '';
 } else {
-    // Produção (mantém compat se não houver .env)
+    // Produção (Hostinger) - credenciais fornecidas
     $host = 'localhost';
-    $dbname = 'u494944867_saberon';
-    $username = 'u494944867_saberon2';
+    $dbname = 'u494944867_saberon2';
+    $username = 'u494944867_admin';
     $password = 'Blade1411@20';
 }
 

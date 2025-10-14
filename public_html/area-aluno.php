@@ -597,7 +597,7 @@ function processarConfiguracoesExibicao($configuracoes_json) {
 
     <main class="main-content">
 
-        <?php 
+                <?php 
         // Exibir vitrines + seção Favoritos
         // Carregar lista de IDs favoritos do usuário
         $favList = [];
@@ -630,16 +630,16 @@ function processarConfiguracoesExibicao($configuracoes_json) {
                         <div class="card-image">
                             <?php if (!empty($produto['miniatura_url'])): ?>
                                 <img src="<?= htmlspecialchars($produto['miniatura_url']) ?>?v=<?= time() ?>" alt="<?= htmlspecialchars($produto['produto_nome']) ?>">
-                            <?php else: ?>
+                <?php else: ?>
                                 <div class="card-image-placeholder"><i class="fas fa-graduation-cap"></i></div>
-                            <?php endif; ?>
+                                <?php endif; ?>
+                            </div>
+                            <div class="card-content">
+                                <h3 class="card-title"><?= htmlspecialchars($produto['produto_nome']) ?></h3>
+                                <p class="card-subtitle"><?= htmlspecialchars($produto['vitrine_nome']) ?></p>
+                            </div>
                         </div>
-                        <div class="card-content">
-                            <h3 class="card-title"><?= htmlspecialchars($produto['produto_nome']) ?></h3>
-                            <p class="card-subtitle"><?= htmlspecialchars($produto['vitrine_nome']) ?></p>
-                        </div>
-                    </div>
-                <?php endforeach; ?>
+                    <?php endforeach; ?>
             </div>
         </section>
         <?php }
@@ -675,7 +675,7 @@ function processarConfiguracoesExibicao($configuracoes_json) {
                     ?>
                         <div class="course-card" onclick="window.location.href='produto.php?id=<?= (int)$produto['id'] ?>'" <?= $card_style ?> data-produto-id="<?= $produto['id'] ?>" data-config='<?= htmlspecialchars(json_encode($config)) ?>' data-certificado-ativo="<?= $produto['certificado_ativo'] ? 'true' : 'false' ?>">
                             <?php if ($show_banner): ?>
-                                <div class="registration-banner">INSCRIÇÕES ABERTAS</div>
+                            <div class="registration-banner">INSCRIÇÕES ABERTAS</div>
                             <?php endif; ?>
                             <div class="card-image <?= $produto['miniatura_url'] ? '' : $color_class ?>">
                                 <div class="card-badge">
@@ -715,7 +715,7 @@ function processarConfiguracoesExibicao($configuracoes_json) {
                             <?php if ($config['navegacao_automatico']): ?>
                                 <div class="auto-navigation" style="position: absolute; bottom: 0.5rem; right: 0.5rem; background: rgba(0,0,0,0.7); padding: 0.25rem; border-radius: 0.25rem; font-size: 0.6rem;">
                                     <i class="fas fa-forward"></i> Auto
-                                </div>
+                            </div>
                             <?php endif; ?>
 
                             <?php $isFav = in_array((int)$produto['id'], $favList ?? []); ?>

@@ -13,7 +13,5 @@ class VerifyCsrfToken extends Middleware
      */
     protected $except = [
         '/favoritos/toggle',
-        '/api/config/aparencia',
-        '/api/config/aparencia/logo',
     ];
 }

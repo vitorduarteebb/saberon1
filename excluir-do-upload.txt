@@ -1,0 +1,61 @@
+# Arquivos para EXCLUIR do upload FTP
+# Não enviar estes arquivos para produção
+
+# Arquivos de desenvolvimento local
+.env
+.env.local
+.env.development
+.env.testing
+.env.staging
+.env.example
+
+# Logs locais
+storage/logs/*.log
+storage/logs/laravel.log
+
+# Cache local
+bootstrap/cache/*.php
+storage/framework/cache/*
+storage/framework/sessions/*
+storage/framework/views/*
+
+# Arquivos temporários
+*.tmp
+*.temp
+.DS_Store
+Thumbs.db
+
+# IDE e editores
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Node modules (se houver)
+node_modules/
+npm-debug.log
+
+# Arquivos de backup
+*.bak
+*.backup
+
+# Arquivos de teste
+tests/
+phpunit.xml
+.phpunit.result.cache
+
+# Documentação e guias
+README.md
+deploy-hostinger.md
+env-production-example.txt
+env-hostinger-final.txt
+.env-hostinger-pronto.txt
+comandos-hostinger.txt
+.gitignore-production
+
+# Git
+.git/
+.gitignore
+
+# Arquivos específicos do Windows
+desktop.ini

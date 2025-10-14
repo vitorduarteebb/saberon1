@@ -78,7 +78,7 @@ if ($q !== '') { $where .= ' AND nome LIKE ?'; $params[] = "%$q%"; }
 if ($filter === 'ativos') { $where .= ' AND status="ativo"'; }
 if ($filter === 'arquivados') { $where .= ' AND status="arquivado"'; }
 
-$vitrines = $pdo->query('SELECT id, name, status FROM vitrines ORDER BY created_at DESC')->fetchAll(PDO::FETCH_ASSOC);
+$vitrines = $pdo->query('SELECT id, titulo as name, status FROM vitrines ORDER BY id DESC')->fetchAll(PDO::FETCH_ASSOC);
 $stmt = $pdo->prepare("SELECT * FROM pacotes_acesso $where ORDER BY created_at DESC");
 $stmt->execute($params);
 $pacotes = $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -438,7 +438,5 @@ foreach ($pacoteVitrines as $pv) {
 		// Fechar modal ao clicar fora
 		document.getElementById('createModal').addEventListener('click',e=>{ if(e.target.id==='createModal') closeCreate(); });
 	</script>
-	
-	<?php include 'includes/footer.php'; ?>
 </body>
 </html>

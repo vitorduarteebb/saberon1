@@ -1,0 +1,86 @@
+# 🚀 GUIA COMPLETO - UPLOAD PARA HOSTINGER
+
+## 📋 OPÇÃO 1: SCRIPT AUTOMATIZADO (RECOMENDADO)
+
+### 1. Execute o script preparar-upload.bat
+- Clique duas vezes no arquivo `preparar-upload.bat`
+- O script vai preparar tudo automaticamente
+- Será criado o arquivo `saberon-hostinger.zip`
+
+### 2. Faça upload do ZIP
+- Conecte via FTP usando os dados abaixo
+- Faça upload do `saberon-hostinger.zip` para `public_html`
+- Extraia o ZIP no servidor
+
+---
+
+## 📋 OPÇÃO 2: UPLOAD MANUAL
+
+### 1. Preparar arquivos
+- Renomeie `env-final-upload.txt` para `.env`
+- Copie todos os arquivos EXCETO os listados em `excluir-do-upload.txt`
+
+### 2. Conectar via FTP
+**Dados de acesso:**
+- Host: `46.202.145.200`
+- Usuário: `u494944867.blueviolet-cheetah-763641.hostingersite.com`
+- Senha: `Blade1411@20`
+- Porta: `21`
+- Pasta: `public_html`
+
+### 3. Fazer upload
+- Faça upload de TODOS os arquivos para `public_html`
+- Certifique-se de que o `.env` foi enviado
+
+---
+
+## ⚙️ CONFIGURAÇÃO PÓS-UPLOAD
+
+### 1. Acessar Terminal da Hostinger
+- Entre no painel da Hostinger
+- Acesse "Terminal" ou "SSH"
+
+### 2. Executar comandos
+```bash
+cd public_html
+chmod -R 755 storage bootstrap/cache
+php artisan migrate --force
+php artisan storage:link
+php artisan config:cache
+php artisan route:cache
+php artisan view:cache
+```
+
+### 3. Testar sistema
+- Acesse: `https://blueviolet-cheetah-763641.hostingersite.com`
+- Teste login: `/login`
+- Teste admin: `/dashboard`
+
+---
+
+## 🚨 SOLUÇÃO DE PROBLEMAS
+
+### Erro 500
+```bash
+chmod -R 755 storage bootstrap/cache
+php artisan config:clear
+```
+
+### Banco não conecta
+- Verifique se o banco `u494944867_saberon2` existe
+- Confirme dados no `.env`
+
+### Arquivos não carregam
+```bash
+php artisan storage:link
+php artisan config:cache
+```
+
+---
+
+## 📞 SUPORTE
+
+Se precisar de ajuda:
+1. Execute o script `preparar-upload.bat`
+2. Siga o guia passo a passo
+3. Me informe se deu algum erro
